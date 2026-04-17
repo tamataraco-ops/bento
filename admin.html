@@ -198,11 +198,30 @@ body { font-family: 'Noto Sans JP', sans-serif; background: var(--cream); color:
         <div id="agg-content"></div>
       </div>
       <div class="card">
+        <div class="card-title">🔗 注文URL</div>
+        <div style="font-size:12px;font-weight:700;color:var(--gray);margin-bottom:6px;">保護者向け注文フォーム</div>
+        <div class="url-box" id="manage-url-order"></div>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <button class="btn btn-navy" style="margin-bottom:0" onclick="copyManageUrl('order')">📋 コピー</button>
+          <button class="btn btn-outline" style="margin-bottom:0" onclick="openManageUrl('order')">↗ 開く</button>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:var(--gray);margin-bottom:6px;">注文一覧</div>
+        <div class="url-box" id="manage-url-list"></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-navy" style="margin-bottom:0" onclick="copyManageUrl('list')">📋 コピー</button>
+          <button class="btn btn-outline" style="margin-bottom:0" onclick="openManageUrl('list')">↗ 開く</button>
+        </div>
+      </div>
+      <div class="card">
         <div class="card-title">📄 出力</div>
         <div class="info-msg">「PDF印刷」ボタンを押すとブラウザの印刷ダイアログが開きます。「PDFとして保存」を選択してください。</div>
         <button class="btn btn-gold" onclick="printPDF()">🖨️ PDF印刷</button>
         <button class="btn btn-primary" onclick="downloadCSV()">📥 CSVダウンロード</button>
-        <button class="btn btn-outline" onclick="openList()">📋 注文一覧を開く</button>
+      </div>
+      <div class="card">
+        <div class="card-title" style="color:var(--red)">🗑️ 試合を削除</div>
+        <p style="font-size:13px;color:var(--gray);margin-bottom:12px;">この試合と注文データをすべて削除します。この操作は取り消せません。</p>
+        <button class="btn" style="background:var(--red);color:#fff;" onclick="deleteEvent()">この試合を削除する</button>
       </div>
     </div>
   </div>
@@ -212,7 +231,7 @@ body { font-family: 'Noto Sans JP', sans-serif; background: var(--cream); color:
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, get, push, serverTimestamp }
+import { getDatabase, ref, get, push, serverTimestamp, remove }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 // ======================================================
@@ -424,6 +443,12 @@ window.selectEvent = async function(eid, e) {
   e.currentTarget.classList.add("active");
   document.getElementById("aggregate-section").style.display = "block";
   document.getElementById("agg-content").innerHTML = "<div class='loading'><div class='spinner'></div></div>";
+
+  // 注文URLを更新
+  const base = location.origin + location.pathname.replace("admin.html","");
+  document.getElementById("manage-url-order").textContent = `${base}index.html?e=${eid}`;
+  document.getElementById("manage-url-list").textContent  = `${base}list.html?e=${eid}`;
+
   const snap = await get(ref(db, `events/${eid}`));
   if (!snap.exists()) return;
   selectedEvent = snap.val();
@@ -533,6 +558,34 @@ window.openList = function() {
   if (!selectedEventId) return;
   const base = location.origin + location.pathname.replace("admin.html","");
   window.open(`${base}list.html?e=${selectedEventId}`, "_blank");
+};
+
+window.copyManageUrl = function(type) {
+  const id = type === "order" ? "manage-url-order" : "manage-url-list";
+  const url = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(url).then(() => alert("コピーしました！"));
+};
+
+window.openManageUrl = function(type) {
+  const id = type === "order" ? "manage-url-order" : "manage-url-list";
+  const url = document.getElementById(id).textContent;
+  if (url) window.open(url, "_blank");
+};
+
+window.deleteEvent = async function() {
+  if (!selectedEventId || !selectedEvent) return;
+  const title = selectedEvent.title || "この試合";
+  if (!confirm(`「${title}」の注文データを含むすべての情報を削除します。\nこの操作は取り消せません。よろしいですか？`)) return;
+  try {
+    await remove(ref(db, `events/${selectedEventId}`));
+    selectedEventId = null;
+    selectedEvent = null;
+    document.getElementById("aggregate-section").style.display = "none";
+    alert("削除しました。");
+    loadEventList();
+  } catch(e) {
+    alert("削除に失敗しました。");
+  }
 };
 
 function escHtml(str) {
