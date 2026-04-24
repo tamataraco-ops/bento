@@ -94,9 +94,9 @@ body { font-family: 'Noto Sans JP', sans-serif; background: var(--cream); color:
 .agg-total-row { background: var(--navy); color: var(--gold-lt); border-radius: 8px; padding: 12px 14px; display: flex; justify-content: space-between; margin-top: 10px; font-weight: 900; font-size: 16px; }
 
 @media print {
-  body * { visibility: hidden; }
-  #print-area, #print-area * { visibility: visible; }
-  #print-area { position: fixed; left: 0; top: 0; width: 100%; padding: 20px; }
+  body { height: auto !important; overflow: visible !important; }
+  body > *:not(#print-area) { display: none !important; }
+  #print-area { display: block !important; position: static; width: 100%; padding: 20px; }
 }
 #print-area { display: none; }
 .print-title { font-size: 20px; font-weight: 900; color: var(--navy); margin-bottom: 4px; }
@@ -151,6 +151,11 @@ body { font-family: 'Noto Sans JP', sans-serif; background: var(--cream); color:
         <div class="form-row"><label>並 価格（円）</label><input type="number" id="price-normal" placeholder="600" min="0"></div>
         <div class="form-row"><label>大盛 価格（円）</label><input type="number" id="price-large" placeholder="750" min="0"></div>
       </div>
+      <div class="form-row">
+        <label>受付締切日時（JST・任意）</label>
+        <input type="datetime-local" id="ev-deadline" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:10px 12px;font-size:15px;font-family:'Noto Sans JP',sans-serif;color:var(--text);outline:none;background:var(--cream);">
+        <div style="font-size:11px;color:var(--gray);margin-top:4px;">設定すると締切後は注文フォームが自動で閉じます</div>
+      </div>
 
       <!-- 画像アップロード -->
       <div class="form-row">
@@ -198,6 +203,18 @@ body { font-family: 'Noto Sans JP', sans-serif; background: var(--cream); color:
         <div id="agg-content"></div>
       </div>
       <div class="card">
+        <div class="card-title">🕐 受付締切設定</div>
+        <div class="form-row">
+          <label>締切日時（JST）</label>
+          <input type="datetime-local" id="manage-deadline" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:10px 12px;font-size:15px;font-family:'Noto Sans JP',sans-serif;color:var(--text);outline:none;background:var(--cream);">
+          <div style="font-size:11px;color:var(--gray);margin-top:4px;">空欄にして保存すると締切なし（常時受付）になります</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-navy" style="margin-bottom:0" onclick="saveDeadline()">保存</button>
+          <button class="btn btn-outline" style="margin-bottom:0" onclick="clearDeadline()">締切を解除</button>
+        </div>
+      </div>
+      <div class="card">
         <div class="card-title">🔗 注文URL</div>
         <div style="font-size:12px;font-weight:700;color:var(--gray);margin-bottom:6px;">保護者向け注文フォーム</div>
         <div class="url-box" id="manage-url-order"></div>
@@ -227,6 +244,40 @@ body { font-family: 'Noto Sans JP', sans-serif; background: var(--cream); color:
   </div>
 </div>
 
+<!-- 注文編集モーダル -->
+<div id="edit-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:14px;padding:24px;width:100%;max-width:400px;box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+    <div style="font-size:16px;font-weight:900;color:var(--navy);margin-bottom:16px;padding-bottom:10px;border-bottom:2px solid var(--border);">✏️ 注文を編集</div>
+    <div class="form-row"><label>選手名</label><input type="text" id="edit-name"></div>
+    <div class="form-row"><label>選手分</label>
+      <select id="edit-player" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:10px;font-size:15px;font-family:'Noto Sans JP',sans-serif;background:var(--cream);outline:none;">
+        <option value="normal">並</option>
+        <option value="large">大盛</option>
+        <option value="none">不要</option>
+      </select>
+    </div>
+    <div class="form-row"><label>父分</label>
+      <select id="edit-father" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:10px;font-size:15px;font-family:'Noto Sans JP',sans-serif;background:var(--cream);outline:none;">
+        <option value="normal">並</option>
+        <option value="large">大盛</option>
+        <option value="none">不要</option>
+      </select>
+    </div>
+    <div class="form-row"><label>母分</label>
+      <select id="edit-mother" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:10px;font-size:15px;font-family:'Noto Sans JP',sans-serif;background:var(--cream);outline:none;">
+        <option value="normal">並</option>
+        <option value="large">大盛</option>
+        <option value="none">不要</option>
+      </select>
+    </div>
+    <div class="form-row"><label>その他備考</label><input type="text" id="edit-extra" placeholder="兄 並×1 など"></div>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button class="btn btn-primary" style="margin-bottom:0" onclick="saveEditOrder()">保存</button>
+      <button class="btn btn-outline" style="margin-bottom:0" onclick="closeEditModal()">キャンセル</button>
+    </div>
+  </div>
+</div>
+
 <div id="print-area"></div>
 
 <script type="module">
@@ -246,7 +297,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "1043312857891",
   appId: "1:1043312857891:web:e4bf231fc8b14808d77296"
 };
-const ADMIN_PASSWORD = "sayama26"; // ← ★ここを自分のパスワードに変更★
+const ADMIN_PASSWORD = "sayama26";
 
 // ======================================================
 // 共通ユーティリティ
@@ -359,6 +410,7 @@ window.resetForm = function() {
   document.getElementById("ev-vendor").value = "";
   document.getElementById("price-normal").value = "";
   document.getElementById("price-large").value = "";
+  document.getElementById("ev-deadline").value = "";
   clearImage({ stopPropagation: () => {} });
   document.getElementById("url-result").style.display = "none";
   document.getElementById("create-btn").disabled = false;
@@ -368,10 +420,11 @@ window.resetForm = function() {
 // ========== イベント作成 ==========
 window.createBentoEvent = async function() {
   const title  = document.getElementById("ev-title").value.trim();
-  const date   = document.getElementById("ev-date").value;
-  const vendor = document.getElementById("ev-vendor").value.trim();
-  const normal = parseInt(document.getElementById("price-normal").value) || 0;
-  const large  = parseInt(document.getElementById("price-large").value)  || 0;
+  const date     = document.getElementById("ev-date").value;
+  const vendor   = document.getElementById("ev-vendor").value.trim();
+  const normal   = parseInt(document.getElementById("price-normal").value) || 0;
+  const large    = parseInt(document.getElementById("price-large").value)  || 0;
+  const deadlineInput = document.getElementById("ev-deadline").value;
   if (!title || !date) { alert("イベント名と試合日は必須です。"); return; }
 
   const btn = document.getElementById("create-btn");
@@ -384,8 +437,11 @@ window.createBentoEvent = async function() {
       menu: { normal, large },
       createdAt: serverTimestamp()
     };
-    if (pendingImageBase64) {
-      eventData.menuImage = pendingImageBase64;
+    if (pendingImageBase64) eventData.menuImage = pendingImageBase64;
+    // 締切日時をUTCのUnixミリ秒で保存（datetime-localはJSTで入力されるので-9h）
+    if (deadlineInput) {
+      const jstDate = new Date(deadlineInput); // ローカル（JST）として解釈される
+      eventData.deadline = jstDate.getTime();
     }
 
     const newRef = await push(ref(db, "events"), eventData);
@@ -452,6 +508,18 @@ window.selectEvent = async function(eid, e) {
   const snap = await get(ref(db, `events/${eid}`));
   if (!snap.exists()) return;
   selectedEvent = snap.val();
+
+  // 締切日時をフォームに反映（UNIXミリ秒→datetime-local形式）
+  const dlInput = document.getElementById("manage-deadline");
+  if (selectedEvent.deadline) {
+    const d = new Date(selectedEvent.deadline);
+    // datetime-local はローカル時刻（JST）で表示される
+    const pad = n => String(n).padStart(2,"0");
+    dlInput.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  } else {
+    dlInput.value = "";
+  }
+
   renderAggregate(selectedEvent);
 };
 
@@ -475,16 +543,21 @@ function renderAggregate(ev) {
     <div class="agg-total-row"><span>徴収合計</span><span>${totalYen.toLocaleString()}円</span></div>
     <div style="margin-top:14px">
       <div style="font-size:11px;font-weight:700;color:var(--gray);letter-spacing:0.1em;margin-bottom:8px;">各家庭の内訳</div>
-      ${orders.map(([,o]) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;">
-          <span>${escHtml(o.playerName)}</span>
-          <span style="font-weight:700">${Number(o.total||0).toLocaleString()}円
-            <span style="font-size:11px;color:var(--gray);font-weight:400;margin-left:4px;">
-              選手:${sizeLabel(o.player)} 父:${sizeLabel(o.father)} 母:${sizeLabel(o.mother)}
-            </span>
-          </span>
+      ${orders.map(([oid, o]) => `
+        <div style="padding:8px 0;border-bottom:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;">
+            <span style="font-weight:700">${escHtml(o.playerName)}</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-weight:700">${Number(o.total||0).toLocaleString()}円</span>
+              <button onclick="openEditModal('${oid}')" style="background:var(--navy);color:#fff;border:none;border-radius:6px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;">編集</button>
+              <button onclick="deleteOrder('${oid}')" style="background:var(--red);color:#fff;border:none;border-radius:6px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;">削除</button>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--gray);margin-top:3px;">
+            選手:${sizeLabel(o.player)} 父:${sizeLabel(o.father)} 母:${sizeLabel(o.mother)}
+          </div>
+          ${o.extraNote ? `<div style="font-size:11px;color:var(--gray);">その他: ${escHtml(o.extraNote)}</div>` : ""}
         </div>
-        ${o.extraNote ? `<div style="font-size:11px;color:var(--gray);padding:2px 0 4px;">その他: ${escHtml(o.extraNote)}</div>` : ""}
       `).join("")}
     </div>
   `;
@@ -518,9 +591,14 @@ function buildPrintArea(ev, orders, cntNormal, cntLarge, totalYen) {
 
 window.printPDF = function() {
   if (!selectedEvent) { alert("試合を選択してください。"); return; }
-  document.getElementById("print-area").style.display = "block";
+  const area = document.getElementById("print-area");
+  area.style.display = "block";
+  const cleanup = () => {
+    area.style.display = "none";
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
   window.print();
-  setTimeout(() => { document.getElementById("print-area").style.display = "none"; }, 1000);
 };
 
 window.downloadCSV = function() {
@@ -560,6 +638,40 @@ window.openList = function() {
   window.open(`${base}list.html?e=${selectedEventId}`, "_blank");
 };
 
+window.saveDeadline = async function() {
+  if (!selectedEventId) return;
+  const val = document.getElementById("manage-deadline").value;
+  try {
+    const { update } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js");
+    if (val) {
+      const deadline = new Date(val).getTime();
+      await update(ref(db, `events/${selectedEventId}`), { deadline });
+      selectedEvent.deadline = deadline;
+      alert("締切日時を保存しました。");
+    } else {
+      await update(ref(db, `events/${selectedEventId}`), { deadline: null });
+      delete selectedEvent.deadline;
+      alert("締切を解除しました。");
+    }
+  } catch(e) {
+    alert("保存に失敗しました。");
+  }
+};
+
+window.clearDeadline = async function() {
+  if (!selectedEventId) return;
+  if (!confirm("締切設定を解除して常時受付に戻しますか？")) return;
+  try {
+    const { update } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js");
+    await update(ref(db, `events/${selectedEventId}`), { deadline: null });
+    delete selectedEvent.deadline;
+    document.getElementById("manage-deadline").value = "";
+    alert("締切を解除しました。");
+  } catch(e) {
+    alert("解除に失敗しました。");
+  }
+};
+
 window.copyManageUrl = function(type) {
   const id = type === "order" ? "manage-url-order" : "manage-url-list";
   const url = document.getElementById(id).textContent;
@@ -583,6 +695,82 @@ window.deleteEvent = async function() {
     document.getElementById("aggregate-section").style.display = "none";
     alert("削除しました。");
     loadEventList();
+  } catch(e) {
+    alert("削除に失敗しました。");
+  }
+};
+
+// ========== 注文 編集・削除 ==========
+let editingOrderId = null;
+
+window.openEditModal = function(oid) {
+  if (!selectedEvent?.orders?.[oid]) return;
+  editingOrderId = oid;
+  const o = selectedEvent.orders[oid];
+  document.getElementById("edit-name").value   = o.playerName || "";
+  document.getElementById("edit-player").value = o.player || "none";
+  document.getElementById("edit-father").value = o.father || "none";
+  document.getElementById("edit-mother").value = o.mother || "none";
+  document.getElementById("edit-extra").value  = o.extraNote || "";
+
+  // 大盛が使えない場合は選択肢を削除
+  const menu = selectedEvent.menu || {};
+  ["edit-player","edit-father","edit-mother"].forEach(id => {
+    const sel = document.getElementById(id);
+    const largeOpt = sel.querySelector('option[value="large"]');
+    if (!menu.large && largeOpt) largeOpt.remove();
+    else if (menu.large && !largeOpt) {
+      const opt = document.createElement("option");
+      opt.value = "large"; opt.textContent = "大盛";
+      sel.insertBefore(opt, sel.querySelector('option[value="none"]'));
+    }
+  });
+
+  const modal = document.getElementById("edit-modal");
+  modal.style.display = "flex";
+};
+
+window.closeEditModal = function() {
+  document.getElementById("edit-modal").style.display = "none";
+  editingOrderId = null;
+};
+
+window.saveEditOrder = async function() {
+  if (!editingOrderId || !selectedEventId) return;
+  const name   = document.getElementById("edit-name").value.trim();
+  if (!name) { alert("選手名を入力してください。"); return; }
+  const player = document.getElementById("edit-player").value;
+  const father = document.getElementById("edit-father").value;
+  const mother = document.getElementById("edit-mother").value;
+  const extra  = document.getElementById("edit-extra").value.trim();
+  const menu   = selectedEvent.menu || {};
+
+  // 合計再計算
+  let total = 0;
+  [player, father, mother].forEach(s => { if (s !== "none" && menu[s]) total += Number(menu[s]); });
+
+  try {
+    const { update } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js");
+    await update(ref(db, `events/${selectedEventId}/orders/${editingOrderId}`), {
+      playerName: name, player, father, mother, extraNote: extra, total
+    });
+    // ローカルのselectedEventも更新して再描画
+    selectedEvent.orders[editingOrderId] = { ...selectedEvent.orders[editingOrderId], playerName: name, player, father, mother, extraNote: extra, total };
+    closeEditModal();
+    renderAggregate(selectedEvent);
+  } catch(e) {
+    alert("保存に失敗しました。");
+  }
+};
+
+window.deleteOrder = async function(oid) {
+  if (!selectedEventId || !selectedEvent?.orders?.[oid]) return;
+  const name = selectedEvent.orders[oid].playerName || "この注文";
+  if (!confirm(`「${name}」の注文を削除しますか？`)) return;
+  try {
+    await remove(ref(db, `events/${selectedEventId}/orders/${oid}`));
+    delete selectedEvent.orders[oid];
+    renderAggregate(selectedEvent);
   } catch(e) {
     alert("削除に失敗しました。");
   }
